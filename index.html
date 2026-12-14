@@ -1,0 +1,1339 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>量詞配對遊戲｜言語治療互動教材</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+HK:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans HK"', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            therapy: {
+              bg: '#FAF7F2',
+              surface: '#FFFFFF',
+              warm: '#FFF9EE',
+              primary: '#1E6B7B',
+              primaryDark: '#15505C',
+              accent: '#E07A38',
+              success: '#2E8B57',
+              error: '#D9534F',
+              ink: '#1F2933',
+              muted: '#52606D',
+              border: '#E5DEC9',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Noto Sans HK', 'Inter', sans-serif;
+      background-color: #FAF7F2;
+      color: #1F2933;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* 錯誤搖晃動畫：溫和提示，不製造過度刺激 */
+    @keyframes gentleShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-7px); }
+      40% { transform: translateX(7px); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+
+    .animate-gentle-shake {
+      animation: gentleShake 0.42s ease-in-out;
+    }
+
+    /* 正確配對微彈跳 */
+    @keyframes softPop {
+      0% { transform: scale(0.94); }
+      60% { transform: scale(1.04); }
+      100% { transform: scale(1); }
+    }
+
+    .animate-soft-pop {
+      animation: softPop 0.3s ease-out;
+    }
+
+    /* 觸控拖曳懸浮鏡像 */
+    #touch-drag-ghost {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 9999;
+      pointer-events: none;
+      transform: translate3d(-9999px, -9999px, 0) scale(1.06) rotate(-2deg);
+      box-shadow: 0 18px 35px rgba(31, 41, 51, 0.24);
+      opacity: 0.96;
+      transition: opacity 0.15s ease;
+    }
+
+    /* 隱藏捲軸但保留捲動功能 */
+    .clean-scroll::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    .clean-scroll::-webkit-scrollbar-track {
+      background: #F3EFE6;
+      border-radius: 9999px;
+    }
+    .clean-scroll::-webkit-scrollbar-thumb {
+      background: #C9BFA8;
+      border-radius: 9999px;
+    }
+    .clean-scroll::-webkit-scrollbar-thumb:hover {
+      background: #A99D82;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-therapy-bg text-therapy-ink selection:bg-amber-200">
+
+  <!-- 頂部導覽列 -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-therapy-border shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-therapy-primary text-white flex items-center justify-center shadow-sm shrink-0">
+          <!-- 自訂量詞配對 SVG 圖示 -->
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="4" width="8" height="8" rx="2" />
+            <rect x="13" y="12" width="8" height="8" rx="2" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11 8h6v4M13 16H7v-4" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-therapy-ink">
+            量詞配對遊戲
+          </h1>
+        </div>
+
+      <!-- 頂部控制按鈕區 -->
+      <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+        <!-- 音效開關 -->
+        <button
+          id="btn-toggle-sound"
+          type="button"
+          onclick="toggleSound()"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-therapy-border bg-therapy-warm hover:bg-amber-100 text-sm font-semibold text-therapy-ink transition cursor-pointer"
+          aria-pressed="false"
+          title="切換提示音效"
+        >
+          <span id="sound-icon" class="text-base">🔊</span>
+          <span id="sound-label">音效開</span>
+        </button>
+
+        <!-- 設定模式按鈕 -->
+        <button
+          id="btn-mode-setup"
+          type="button"
+          onclick="switchToSetup()"
+          class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-bold transition cursor-pointer border"
+        >
+          <span>⚙️</span>
+          <span>設定量詞與圖卡</span>
+        </button>
+
+        <!-- 開始遊戲 / 遊戲模式按鈕 -->
+        <button
+          id="btn-mode-game"
+          type="button"
+          onclick="startGame()"
+          class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-bold bg-therapy-primary hover:bg-therapy-primaryDark text-white shadow-sm transition cursor-pointer"
+        >
+          <span>▶️</span>
+          <span>開始遊戲</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 系統訊息提示條（取代 alert/confirm） -->
+  <div id="toast-banner" class="hidden max-w-4xl w-full mx-auto px-4 pt-3">
+    <div id="toast-inner" class="rounded-2xl px-4 py-3 text-sm sm:text-base font-medium flex items-center justify-between gap-3 border shadow-sm">
+      <span id="toast-message"></span>
+      <button type="button" onclick="hideToast()" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-black/5 hover:bg-black/10 cursor-pointer">
+        關閉
+      </button>
+    </div>
+  </div>
+
+  <!-- 主內容區 -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-7">
+
+    <!-- ==================== 1. 設定模式（SETUP MODE） ==================== -->
+    <section id="setup-view" class="space-y-5">
+      <!-- 量詞輸入列 -->
+      <div class="bg-white rounded-3xl border border-therapy-border p-4 sm:p-5 shadow-sm">
+        <form id="add-classifier-form" onsubmit="handleAddClassifier(event)" class="flex flex-col sm:flex-row gap-3">
+          <div class="flex-1">
+            <label for="new-classifier-input" class="block text-sm font-bold text-therapy-ink mb-1.5">
+              新增量詞
+            </label>
+            <input
+              id="new-classifier-input"
+              type="text"
+              maxlength="12"
+              placeholder="輸入量詞（例如：一隻、一條）"
+              class="w-full px-4 py-3 rounded-2xl border-2 border-therapy-border focus:border-therapy-primary focus:outline-none text-base sm:text-lg font-bold bg-therapy-bg/50"
+            />
+          </div>
+          <div class="sm:self-end flex flex-wrap gap-2">
+            <button
+              type="submit"
+              class="w-full sm:w-auto px-6 py-3 rounded-2xl bg-therapy-primary hover:bg-therapy-primaryDark text-white font-bold text-base shadow-sm transition cursor-pointer"
+            >
+              ＋ 新增量詞
+            </button>
+            <button
+              type="button"
+              onclick="resetToTwoEmptyClassifiers()"
+              class="w-full sm:w-auto px-4 py-3 rounded-2xl bg-therapy-bg hover:bg-amber-50 border border-therapy-border text-therapy-ink font-bold text-sm transition cursor-pointer"
+            >
+              重設為 2 格
+            </button>
+          </div>
+        </form>
+
+        <!-- 快捷量詞 -->
+        <div class="mt-3 flex flex-wrap items-center gap-1.5" id="quick-classifier-chips"></div>
+      </div>
+
+      <!-- 量詞與圖片設定清單 -->
+      <div id="classifiers-setup-list" class="grid grid-cols-1 md:grid-cols-2 gap-5"></div>
+
+      <!-- 底部啟動遊戲列 -->
+      <div class="bg-therapy-warm border border-amber-200 rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm">
+        <div id="setup-summary" class="text-sm sm:text-base font-bold text-therapy-ink text-center sm:text-left">
+          2 個量詞 · 0 張圖片
+        </div>
+        <button
+          type="button"
+          onclick="startGame()"
+          class="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-therapy-accent hover:opacity-95 text-white font-extrabold text-lg shadow-md transition cursor-pointer"
+        >
+          開始遊戲
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== 2. 遊戲模式（GAME MODE） ==================== -->
+    <section id="game-view" class="hidden space-y-5">
+      <!-- 遊戲狀態與控制列 -->
+      <div class="bg-white rounded-3xl border border-therapy-border p-4 sm:p-5 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onclick="switchToSetup()"
+            class="px-4 py-2.5 rounded-xl bg-therapy-bg hover:bg-amber-100 border border-therapy-border text-therapy-ink font-bold text-sm transition cursor-pointer"
+          >
+            返回設定
+          </button>
+          <button
+            type="button"
+            onclick="restartCurrentGame()"
+            class="px-4 py-2.5 rounded-xl bg-therapy-warm hover:bg-amber-100 border border-amber-300 text-amber-950 font-bold text-sm transition cursor-pointer"
+          >
+            重新開始
+          </button>
+
+          <!-- 顯示詞彙標籤開關 -->
+          <label class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-therapy-bg border border-therapy-border text-sm font-semibold cursor-pointer select-none">
+            <input
+              id="toggle-card-labels"
+              type="checkbox"
+              checked
+              onchange="toggleCardLabels(this.checked)"
+              class="w-4 h-4 accent-teal-700 rounded cursor-pointer"
+            />
+            <span>顯示詞彙</span>
+          </label>
+        </div>
+
+        <!-- 進度與提示 -->
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-5">
+          <div id="game-feedback-banner" class="px-4 py-2 rounded-2xl bg-teal-50 border border-teal-200 text-teal-900 font-bold text-sm sm:text-base">
+            拖曳圖片至量詞格
+          </div>
+          <div class="text-right shrink-0">
+            <div id="game-progress-text" class="text-xl font-black text-therapy-primary">0 / 0</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 遊戲主舞台 -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+
+        <!-- 量詞目標區 -->
+        <div class="xl:col-span-7 bg-white rounded-3xl border border-therapy-border p-4 sm:p-6 shadow-sm">
+          <div class="flex items-center justify-between gap-2 mb-4">
+            <h2 class="text-lg sm:text-xl font-extrabold text-therapy-ink">
+              量詞區
+            </h2>
+          </div>
+
+          <div id="game-target-zones" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+        </div>
+
+        <!-- 待配對圖片卡池 -->
+        <div class="xl:col-span-5 bg-white rounded-3xl border border-therapy-border p-4 sm:p-6 shadow-sm">
+          <div class="flex items-center justify-between gap-2 mb-4">
+            <h2 class="text-lg sm:text-xl font-extrabold text-therapy-ink">
+              圖片區
+            </h2>
+            <span id="remaining-pool-badge" class="text-xs font-bold px-3 py-1 rounded-full bg-teal-100 text-teal-900">
+              0 張
+            </span>
+          </div>
+
+          <div id="game-card-pool" class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-2 gap-3.5 min-h-[180px]"></div>
+        </div>
+
+      </div>
+
+      <!-- 完成慶祝卡片 -->
+      <div id="celebration-panel" class="hidden bg-gradient-to-br from-amber-50 via-white to-teal-50 border-2 border-amber-300 rounded-3xl p-6 sm:p-8 shadow-md text-center space-y-5">
+        <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-amber-100 text-4xl shadow-inner">
+          🎉
+        </div>
+        <div class="space-y-1.5 max-w-xl mx-auto">
+          <h3 class="text-2xl sm:text-3xl font-black text-therapy-ink">
+            完成配對！
+          </h3>
+          <p id="celebration-subtitle" class="text-sm sm:text-base text-therapy-muted font-medium"></p>
+        </div>
+
+        <!-- 完成摘要清單 -->
+        <div id="celebration-summary-list" class="max-w-3xl mx-auto grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 text-left"></div>
+
+        <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+          <button
+            type="button"
+            onclick="restartCurrentGame()"
+            class="px-6 py-3 rounded-2xl bg-therapy-primary hover:bg-therapy-primaryDark text-white font-extrabold text-base shadow-sm transition cursor-pointer"
+          >
+            再玩一次
+          </button>
+          <button
+            type="button"
+            onclick="switchToSetup()"
+            class="px-6 py-3 rounded-2xl bg-white hover:bg-amber-50 border border-therapy-border text-therapy-ink font-bold text-base transition cursor-pointer"
+          >
+            返回設定
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 觸控拖曳懸浮鏡像元素 -->
+  <div id="touch-drag-ghost" class="w-32 rounded-2xl bg-white border-2 border-therapy-primary p-2">
+    <img id="touch-ghost-img" src="" alt="" class="w-full h-24 object-contain rounded-xl bg-therapy-bg" />
+    <div id="touch-ghost-label" class="mt-1.5 text-center text-xs font-bold text-therapy-ink truncate"></div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * 狀態管理（State Management）
+     * - classifiers: Array<{ id: string, classifier: string, items: Array<CardItem> }>
+     * - CardItem: { id: string, label: string, imageUrl: string, classifierId: string }
+     * =========================================================================
+     */
+    const COMMON_CLASSIFIERS = [
+      '一隻', '一條', '一本', '一把',
+      '一架', '一粒', '一塊', '一張',
+      '一杯', '一對', '一棵', '一件'
+    ];
+
+    const state = {
+      mode: 'setup', // 'setup' | 'game'
+      soundEnabled: true,
+      showCardLabels: true,
+      classifiers: [],
+      // 遊戲狀態
+      poolCards: [], // 待配對圖卡陣列
+      matchedByClassifier: {}, // { [classifierId]: CardItem[] }
+      selectedCardId: null, // 輔助點擊選取的圖卡 ID
+      totalCardsCount: 0,
+      wrongAttemptsCount: 0,
+      // 拖曳狀態（滑鼠與觸控共用）
+      draggingCardId: null,
+      touchState: {
+        active: false,
+        cardId: null,
+        startX: 0,
+        startY: 0,
+        moved: false
+      }
+    };
+
+    // Web Audio API 音效合成器（無需外部音檔）
+    let audioCtx = null;
+
+    function getAudioContext() {
+      if (!state.soundEnabled) return null;
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) {
+            audioCtx = new AudioContextClass();
+          }
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        return audioCtx;
+      } catch (err) {
+        return null;
+      }
+    }
+
+    /**
+     * 播放柔和愉悅的音效
+     * @param {'correct' | 'wrong' | 'complete' | 'tap'} type
+     */
+    function playTone(type) {
+      const ctx = getAudioContext();
+      if (!ctx) return;
+
+      try {
+        const now = ctx.currentTime;
+
+        if (type === 'correct') {
+          // 輕快上行雙音（C5 -> E5）
+          const notes = [523.25, 659.25];
+          notes.forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.11);
+
+            gain.gain.setValueAtTime(0.001, now + idx * 0.11);
+            gain.gain.exponentialRampToValueAtTime(0.14, now + idx * 0.11 + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.11 + 0.24);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + idx * 0.11);
+            osc.stop(now + idx * 0.11 + 0.25);
+          });
+        } else if (type === 'wrong') {
+          // 柔和低音提示（不刺耳、不具懲罰感）
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(240, now);
+          osc.frequency.linearRampToValueAtTime(195, now + 0.22);
+
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.exponentialRampToValueAtTime(0.11, now + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.26);
+        } else if (type === 'complete') {
+          // 完成慶祝琶音（C5 - E5 - G5 - C6）
+          const chord = [523.25, 659.25, 783.99, 1046.5];
+          chord.forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            const start = now + idx * 0.12;
+            osc.frequency.setValueAtTime(freq, start);
+
+            gain.gain.setValueAtTime(0.001, start);
+            gain.gain.exponentialRampToValueAtTime(0.15, start + 0.025);
+            gain.gain.exponentialRampToValueAtTime(0.001, start + 0.35);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(start);
+            osc.stop(start + 0.36);
+          });
+        } else if (type === 'tap') {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(587.33, now);
+
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.exponentialRampToValueAtTime(0.07, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.1);
+        }
+      } catch (err) {
+        // 忽略音訊環境限制錯誤
+      }
+    }
+
+    function toggleSound() {
+      state.soundEnabled = !state.soundEnabled;
+      const btn = document.getElementById('btn-toggle-sound');
+      const icon = document.getElementById('sound-icon');
+      const label = document.getElementById('sound-label');
+
+      btn.setAttribute('aria-pressed', String(!state.soundEnabled));
+      if (state.soundEnabled) {
+        icon.textContent = '🔊';
+        label.textContent = '音效開';
+        playTone('tap');
+      } else {
+        icon.textContent = '🔇';
+        label.textContent = '音效關';
+      }
+    }
+
+    /**
+     * 顯示訊息橫幅（取代 alert）
+     */
+    function showToast(message, variant = 'info') {
+      const banner = document.getElementById('toast-banner');
+      const inner = document.getElementById('toast-inner');
+      const textEl = document.getElementById('toast-message');
+
+      textEl.textContent = message;
+      inner.className = 'rounded-2xl px-4 py-3 text-sm sm:text-base font-medium flex items-center justify-between gap-3 border shadow-sm ';
+
+      if (variant === 'error') {
+        inner.className += 'bg-red-50 border-red-200 text-red-900';
+      } else if (variant === 'success') {
+        inner.className += 'bg-emerald-50 border-emerald-200 text-emerald-900';
+      } else {
+        inner.className += 'bg-amber-50 border-amber-200 text-amber-950';
+      }
+
+      banner.classList.remove('hidden');
+    }
+
+    function hideToast() {
+      document.getElementById('toast-banner').classList.add('hidden');
+    }
+
+    function generateId(prefix = 'id') {
+      return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    /**
+     * 初始化／重設為 2 個空白量詞格（無預設圖片）
+     */
+    function createTwoEmptyClassifiers() {
+      const defaults = ['一隻', '一條'];
+      return defaults.map(name => ({
+        id: generateId('cls'),
+        classifier: name,
+        items: []
+      }));
+    }
+
+    function resetToTwoEmptyClassifiers() {
+      state.classifiers = createTwoEmptyClassifiers();
+      hideToast();
+      renderSetupView();
+      updateHeaderButtons();
+      playTone('tap');
+    }
+
+    /**
+     * 新增量詞
+     */
+    function addClassifierByName(rawName) {
+      const cleaned = (rawName || '').trim();
+      if (!cleaned) {
+        showToast('請輸入量詞', 'error');
+        return;
+      }
+
+      const exists = state.classifiers.some(c => c.classifier === cleaned);
+      if (exists) {
+        showToast(`已存在「${cleaned}」`, 'info');
+        return;
+      }
+
+      state.classifiers.push({
+        id: generateId('cls'),
+        classifier: cleaned,
+        items: []
+      });
+
+      hideToast();
+      renderSetupView();
+      updateHeaderButtons();
+    }
+
+    function handleAddClassifier(event) {
+      event.preventDefault();
+      const input = document.getElementById('new-classifier-input');
+      addClassifierByName(input.value);
+      input.value = '';
+      input.focus();
+    }
+
+    function removeClassifier(classifierId) {
+      state.classifiers = state.classifiers.filter(c => c.id !== classifierId);
+      renderSetupView();
+      updateHeaderButtons();
+    }
+
+    function updateClassifierName(classifierId, newName) {
+      const target = state.classifiers.find(c => c.id === classifierId);
+      if (!target) return;
+      target.classifier = newName.trim() || target.classifier;
+      updateSetupSummary();
+    }
+
+    /**
+     * 從檔名擷取預設詞彙名稱
+     */
+    function deriveLabelFromFilename(filename) {
+      const withoutExt = filename.replace(/\.[^/.]+$/, '');
+      const cleaned = withoutExt.replace(/[_-]+/g, ' ').trim();
+      return cleaned || '圖片';
+    }
+
+    /**
+     * 處理檔案匯入（支援多選與拖放）
+     */
+    function handleFilesForClassifier(classifierId, fileList) {
+      const targetGroup = state.classifiers.find(c => c.id === classifierId);
+      if (!targetGroup || !fileList || fileList.length === 0) return;
+
+      const imageFiles = Array.from(fileList).filter(file => file.type.startsWith('image/'));
+      if (imageFiles.length === 0) {
+        showToast('請匯入圖片檔案', 'error');
+        return;
+      }
+
+      let processedCount = 0;
+
+      imageFiles.forEach(file => {
+        const reader = new FileReader();
+        reader.onload = function (e) {
+          try {
+            const dataUrl = e.target && e.target.result;
+            if (typeof dataUrl === 'string') {
+              targetGroup.items.push({
+                id: generateId('card'),
+                label: deriveLabelFromFilename(file.name),
+                imageUrl: dataUrl,
+                classifierId: targetGroup.id
+              });
+            }
+          } catch (err) {
+            showToast('匯入圖片失敗', 'error');
+          } finally {
+            processedCount += 1;
+            if (processedCount === imageFiles.length) {
+              renderSetupView();
+              updateHeaderButtons();
+              showToast(`已匯入 ${imageFiles.length} 張圖片至「${targetGroup.classifier}」`, 'success');
+            }
+          }
+        };
+        reader.onerror = function () {
+          processedCount += 1;
+          showToast('讀取圖片失敗', 'error');
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function updateCardLabel(classifierId, cardId, newLabel) {
+      const group = state.classifiers.find(c => c.id === classifierId);
+      if (!group) return;
+      const card = group.items.find(item => item.id === cardId);
+      if (!card) return;
+      card.label = newLabel;
+    }
+
+    function removeCardFromClassifier(classifierId, cardId) {
+      const group = state.classifiers.find(c => c.id === classifierId);
+      if (!group) return;
+      group.items = group.items.filter(item => item.id !== cardId);
+      renderSetupView();
+      updateHeaderButtons();
+    }
+
+    /**
+     * 渲染設定模式畫面
+     */
+    function renderSetupView() {
+      const chipsContainer = document.getElementById('quick-classifier-chips');
+      chipsContainer.innerHTML = '';
+      COMMON_CLASSIFIERS.forEach(cls => {
+        const alreadyAdded = state.classifiers.some(c => c.classifier === cls);
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.textContent = alreadyAdded ? `✓ ${cls}` : `+ ${cls}`;
+        chip.disabled = alreadyAdded;
+        chip.className = alreadyAdded
+          ? 'px-2.5 py-1 rounded-lg text-xs font-bold bg-teal-100 text-teal-800 border border-teal-200 opacity-75 cursor-default'
+          : 'px-2.5 py-1 rounded-lg text-xs font-bold bg-white hover:bg-teal-50 text-therapy-ink border border-therapy-border hover:border-therapy-primary transition cursor-pointer';
+        chip.onclick = () => addClassifierByName(cls);
+        chipsContainer.appendChild(chip);
+      });
+
+      const listEl = document.getElementById('classifiers-setup-list');
+      listEl.innerHTML = '';
+
+      if (state.classifiers.length === 0) {
+        listEl.innerHTML = `
+          <div class="col-span-full bg-white rounded-3xl border-2 border-dashed border-therapy-border p-8 text-center">
+            <button
+              type="button"
+              onclick="resetToTwoEmptyClassifiers()"
+              class="px-5 py-2.5 rounded-xl bg-therapy-primary text-white font-bold text-sm cursor-pointer"
+            >
+              建立 2 個量詞格
+            </button>
+          </div>
+        `;
+        updateSetupSummary();
+        return;
+      }
+
+      state.classifiers.forEach((group, index) => {
+        const cardEl = document.createElement('div');
+        cardEl.className = 'bg-white rounded-3xl border border-therapy-border p-5 shadow-sm flex flex-col justify-between gap-4';
+
+        const headerDiv = document.createElement('div');
+        headerDiv.className = 'flex items-center justify-between gap-3';
+
+        const titleWrap = document.createElement('div');
+        titleWrap.className = 'flex items-center gap-2.5 flex-1';
+
+        const badge = document.createElement('span');
+        badge.className = 'w-8 h-8 rounded-xl bg-amber-100 text-amber-950 font-black text-sm flex items-center justify-center shrink-0';
+        badge.textContent = String(index + 1);
+
+        const clsInput = document.createElement('input');
+        clsInput.type = 'text';
+        clsInput.value = group.classifier;
+        clsInput.maxLength = 12;
+        clsInput.setAttribute('aria-label', `量詞 ${index + 1}`);
+        clsInput.className = 'w-full max-w-[180px] px-3.5 py-2 rounded-xl border-2 border-therapy-border focus:border-therapy-primary focus:outline-none text-lg sm:text-xl font-black text-therapy-primary bg-therapy-warm/50';
+        clsInput.onchange = (e) => updateClassifierName(group.id, e.target.value);
+
+        const countSpan = document.createElement('span');
+        countSpan.className = 'text-xs sm:text-sm font-bold text-therapy-muted whitespace-nowrap';
+        countSpan.textContent = `${group.items.length} 張`;
+
+        titleWrap.appendChild(badge);
+        titleWrap.appendChild(clsInput);
+        titleWrap.appendChild(countSpan);
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.textContent = '刪除';
+        delBtn.className = 'px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 transition cursor-pointer shrink-0';
+        delBtn.onclick = () => removeClassifier(group.id);
+
+        headerDiv.appendChild(titleWrap);
+        headerDiv.appendChild(delBtn);
+
+        const dropZone = document.createElement('div');
+        dropZone.className = 'rounded-2xl border-2 border-dashed border-teal-300 bg-teal-50/40 hover:bg-teal-50/80 p-4 text-center transition';
+
+        const fileInputId = `file-input-${group.id}`;
+        dropZone.innerHTML = `
+          <input id="${fileInputId}" type="file" accept="image/*" multiple class="hidden" />
+          <label for="${fileInputId}" class="cursor-pointer flex flex-col items-center gap-1">
+            <span class="text-2xl">🖼️</span>
+            <span class="text-sm font-bold text-therapy-primary">
+              匯入圖片
+            </span>
+          </label>
+        `;
+
+        const fileInput = dropZone.querySelector(`#${fileInputId}`);
+        fileInput.addEventListener('change', (e) => {
+          handleFilesForClassifier(group.id, e.target.files);
+          e.target.value = '';
+        });
+
+        dropZone.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          dropZone.classList.add('border-therapy-primary', 'bg-teal-100/70');
+        });
+        dropZone.addEventListener('dragleave', () => {
+          dropZone.classList.remove('border-therapy-primary', 'bg-teal-100/70');
+        });
+        dropZone.addEventListener('drop', (e) => {
+          e.preventDefault();
+          dropZone.classList.remove('border-therapy-primary', 'bg-teal-100/70');
+          if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+            handleFilesForClassifier(group.id, e.dataTransfer.files);
+          }
+        });
+
+        const itemsGrid = document.createElement('div');
+        itemsGrid.className = 'grid grid-cols-2 sm:grid-cols-3 gap-3';
+
+        group.items.forEach(item => {
+          const itemBox = document.createElement('div');
+          itemBox.className = 'rounded-2xl border border-therapy-border bg-therapy-bg/70 p-2 flex flex-col gap-1.5';
+
+          const removeItemBtn = document.createElement('button');
+          removeItemBtn.type = 'button';
+          removeItemBtn.textContent = '×';
+          removeItemBtn.className = 'w-6 h-6 rounded-full bg-white/95 hover:bg-red-500 hover:text-white text-therapy-ink border border-therapy-border text-sm font-bold flex items-center justify-center shadow-sm transition cursor-pointer self-end';
+          removeItemBtn.onclick = () => removeCardFromClassifier(group.id, item.id);
+
+          const img = document.createElement('img');
+          img.src = item.imageUrl;
+          img.alt = item.label || group.classifier;
+          img.className = 'w-full h-24 object-contain rounded-xl bg-white p-1 border border-therapy-border/60';
+
+          const labelInput = document.createElement('input');
+          labelInput.type = 'text';
+          labelInput.value = item.label;
+          labelInput.maxLength = 16;
+          labelInput.placeholder = '詞彙';
+          labelInput.className = 'w-full px-2.5 py-1.5 rounded-xl border border-therapy-border bg-white text-xs sm:text-sm font-bold text-center text-therapy-ink focus:border-therapy-primary focus:outline-none';
+          labelInput.onchange = (e) => updateCardLabel(group.id, item.id, e.target.value);
+
+          itemBox.appendChild(removeItemBtn);
+          itemBox.appendChild(img);
+          itemBox.appendChild(labelInput);
+          itemsGrid.appendChild(itemBox);
+        });
+
+        cardEl.appendChild(headerDiv);
+        cardEl.appendChild(dropZone);
+        if (group.items.length > 0) {
+          cardEl.appendChild(itemsGrid);
+        }
+
+        listEl.appendChild(cardEl);
+      });
+
+      updateSetupSummary();
+    }
+
+    function updateSetupSummary() {
+      const totalClassifiers = state.classifiers.length;
+      const totalCards = state.classifiers.reduce((acc, c) => acc + c.items.length, 0);
+      const summaryEl = document.getElementById('setup-summary');
+      summaryEl.textContent = `${totalClassifiers} 個量詞 · ${totalCards} 張圖片`;
+    }
+
+    function updateHeaderButtons() {
+      const setupBtn = document.getElementById('btn-mode-setup');
+      const gameBtn = document.getElementById('btn-mode-game');
+
+      if (state.mode === 'setup') {
+        setupBtn.className = 'inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-bold bg-therapy-ink text-white transition cursor-pointer border border-therapy-ink';
+        gameBtn.className = 'inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-bold bg-therapy-primary hover:bg-therapy-primaryDark text-white shadow-sm transition cursor-pointer';
+      } else {
+        setupBtn.className = 'inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-bold bg-therapy-bg hover:bg-amber-100 text-therapy-ink transition cursor-pointer border border-therapy-border';
+        gameBtn.className = 'inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-bold bg-emerald-700 text-white shadow-sm transition cursor-pointer';
+      }
+    }
+
+    /**
+     * 切換回設定模式
+     */
+    function switchToSetup() {
+      state.mode = 'setup';
+      state.selectedCardId = null;
+      document.getElementById('game-view').classList.add('hidden');
+      document.getElementById('setup-view').classList.remove('hidden');
+      updateHeaderButtons();
+      renderSetupView();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    /**
+     * 洗牌演算法（Fisher-Yates Shuffle）
+     */
+    function shuffleArray(array) {
+      const copy = array.slice();
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    /**
+     * 驗證設定並開始遊戲
+     */
+    function startGame() {
+      const validClassifiers = state.classifiers.filter(c => c.classifier && c.classifier.trim().length > 0);
+      if (validClassifiers.length < 2) {
+        showToast('請設定至少 2 個量詞', 'error');
+        return;
+      }
+
+      const allCards = [];
+      validClassifiers.forEach(group => {
+        group.items.forEach(item => {
+          allCards.push({
+            id: item.id,
+            label: (item.label || '').trim(),
+            imageUrl: item.imageUrl,
+            classifierId: group.id,
+            classifierName: group.classifier.trim()
+          });
+        });
+      });
+
+      if (allCards.length === 0) {
+        showToast('請先匯入圖片', 'error');
+        return;
+      }
+
+      hideToast();
+      state.mode = 'game';
+      state.selectedCardId = null;
+      state.wrongAttemptsCount = 0;
+      state.totalCardsCount = allCards.length;
+      state.matchedByClassifier = {};
+
+      validClassifiers.forEach(group => {
+        state.matchedByClassifier[group.id] = [];
+      });
+
+      state.poolCards = shuffleArray(allCards);
+
+      document.getElementById('setup-view').classList.add('hidden');
+      document.getElementById('game-view').classList.remove('hidden');
+      document.getElementById('celebration-panel').classList.add('hidden');
+
+      updateHeaderButtons();
+      setFeedbackBanner('拖曳圖片至量詞格', 'neutral');
+      renderGameView();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function restartCurrentGame() {
+      if (state.mode !== 'game') return;
+      startGame();
+      playTone('tap');
+    }
+
+    function toggleCardLabels(checked) {
+      state.showCardLabels = checked;
+      renderGameView();
+    }
+
+    function setFeedbackBanner(message, status = 'neutral') {
+      const banner = document.getElementById('game-feedback-banner');
+      banner.textContent = message;
+
+      if (status === 'success') {
+        banner.className = 'px-4 py-2 rounded-2xl bg-emerald-50 border border-emerald-300 text-emerald-900 font-bold text-sm sm:text-base animate-soft-pop';
+      } else if (status === 'error') {
+        banner.className = 'px-4 py-2 rounded-2xl bg-amber-50 border border-amber-300 text-amber-950 font-bold text-sm sm:text-base animate-gentle-shake';
+      } else {
+        banner.className = 'px-4 py-2 rounded-2xl bg-teal-50 border border-teal-200 text-teal-900 font-bold text-sm sm:text-base';
+      }
+    }
+
+    /**
+     * 渲染遊戲模式（量詞目標區 + 待配對圖片卡池）
+     */
+    function renderGameView() {
+      const matchedCount = state.totalCardsCount - state.poolCards.length;
+      document.getElementById('game-progress-text').textContent = `${matchedCount} / ${state.totalCardsCount}`;
+      document.getElementById('remaining-pool-badge').textContent = `${state.poolCards.length} 張`;
+
+      renderTargetZones();
+      renderCardPool();
+    }
+
+    function renderTargetZones() {
+      const zonesContainer = document.getElementById('game-target-zones');
+      zonesContainer.innerHTML = '';
+
+      const activeClassifiers = state.classifiers.filter(c => c.classifier && c.classifier.trim().length > 0);
+
+      activeClassifiers.forEach(group => {
+        const matchedItems = state.matchedByClassifier[group.id] || [];
+        const zoneEl = document.createElement('div');
+        zoneEl.dataset.classifierId = group.id;
+        zoneEl.className = 'target-drop-zone rounded-3xl border-2 border-dashed border-therapy-primary/45 bg-therapy-warm/60 hover:bg-teal-50/60 p-4 flex flex-col justify-between min-h-[195px] transition cursor-pointer';
+
+        zoneEl.addEventListener('click', () => {
+          if (state.selectedCardId) {
+            attemptMatch(state.selectedCardId, group.id, zoneEl);
+          }
+        });
+
+        zoneEl.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          zoneEl.classList.add('border-solid', 'border-therapy-primary', 'bg-teal-100/70', 'scale-[1.01]');
+        });
+        zoneEl.addEventListener('dragleave', () => {
+          zoneEl.classList.remove('border-solid', 'border-therapy-primary', 'bg-teal-100/70', 'scale-[1.01]');
+        });
+        zoneEl.addEventListener('drop', (e) => {
+          e.preventDefault();
+          zoneEl.classList.remove('border-solid', 'border-therapy-primary', 'bg-teal-100/70', 'scale-[1.01]');
+          const cardId = (e.dataTransfer && e.dataTransfer.getData('text/plain')) || state.draggingCardId;
+          if (cardId) {
+            attemptMatch(cardId, group.id, zoneEl);
+          }
+        });
+
+        const topBar = document.createElement('div');
+        topBar.className = 'flex items-center justify-between gap-2 pb-2.5 border-b border-therapy-border/70';
+
+        const clsTitle = document.createElement('span');
+        clsTitle.className = 'text-2xl sm:text-3xl font-black text-therapy-primary tracking-wide';
+        clsTitle.textContent = group.classifier;
+
+        const countBadge = document.createElement('span');
+        countBadge.className = 'px-3 py-1 rounded-full text-xs sm:text-sm font-extrabold bg-white border border-therapy-border text-therapy-ink';
+        countBadge.textContent = `${matchedItems.length}`;
+
+        topBar.appendChild(clsTitle);
+        topBar.appendChild(countBadge);
+
+        const placedArea = document.createElement('div');
+        placedArea.className = 'mt-3 flex-1 flex flex-wrap content-start gap-2.5';
+
+        if (matchedItems.length === 0) {
+          const placeholder = document.createElement('div');
+          placeholder.className = 'w-full h-24 rounded-2xl border border-dashed border-therapy-border flex items-center justify-center text-xl font-black text-therapy-primary/35';
+          placeholder.textContent = group.classifier;
+          placedArea.appendChild(placeholder);
+        } else {
+          matchedItems.forEach(card => {
+            const chip = document.createElement('div');
+            chip.className = 'w-24 sm:w-28 rounded-2xl bg-white border-2 border-emerald-500/70 p-1.5 shadow-sm flex flex-col items-center animate-soft-pop';
+
+            const img = document.createElement('img');
+            img.src = card.imageUrl;
+            img.alt = card.label || group.classifier;
+            img.className = 'w-full h-16 object-contain rounded-xl bg-therapy-bg';
+
+            const phrase = document.createElement('div');
+            phrase.className = 'mt-1 text-xs font-extrabold text-emerald-900 text-center leading-tight truncate w-full';
+            phrase.textContent = card.label ? `${group.classifier}${card.label}` : group.classifier;
+
+            chip.appendChild(img);
+            if (state.showCardLabels) {
+              chip.appendChild(phrase);
+            }
+            placedArea.appendChild(chip);
+          });
+        }
+
+        zoneEl.appendChild(topBar);
+        zoneEl.appendChild(placedArea);
+        zonesContainer.appendChild(zoneEl);
+      });
+    }
+
+    function renderCardPool() {
+      const poolEl = document.getElementById('game-card-pool');
+      poolEl.innerHTML = '';
+
+      if (state.poolCards.length === 0) {
+        poolEl.innerHTML = `
+          <div class="col-span-full rounded-2xl bg-emerald-50 border border-emerald-200 p-6 text-center">
+            <span class="text-2xl">🌟</span>
+          </div>
+        `;
+        return;
+      }
+
+      state.poolCards.forEach(card => {
+        const isSelected = state.selectedCardId === card.id;
+        const cardBtn = document.createElement('div');
+        cardBtn.dataset.cardId = card.id;
+        cardBtn.draggable = true;
+        cardBtn.role = 'button';
+        cardBtn.tabIndex = 0;
+        cardBtn.setAttribute('aria-label', card.label || '圖卡');
+
+        cardBtn.className = isSelected
+          ? 'pool-card select-none rounded-2xl bg-amber-50 border-3 border-therapy-accent ring-4 ring-amber-200 p-2.5 shadow-md flex flex-col items-center justify-between gap-2 transition cursor-grab active:cursor-grabbing'
+          : 'pool-card select-none rounded-2xl bg-white hover:bg-therapy-warm border-2 border-therapy-border hover:border-therapy-primary p-2.5 shadow-sm flex flex-col items-center justify-between gap-2 transition cursor-grab active:cursor-grabbing';
+
+        cardBtn.addEventListener('click', () => {
+          if (state.touchState.moved) {
+            state.touchState.moved = false;
+            return;
+          }
+          playTone('tap');
+          if (state.selectedCardId === card.id) {
+            state.selectedCardId = null;
+            setFeedbackBanner('拖曳圖片至量詞格', 'neutral');
+          } else {
+            state.selectedCardId = card.id;
+            setFeedbackBanner('點選量詞格', 'neutral');
+          }
+          renderCardPool();
+        });
+
+        cardBtn.addEventListener('dragstart', (e) => {
+          state.draggingCardId = card.id;
+          state.selectedCardId = card.id;
+          if (e.dataTransfer) {
+            e.dataTransfer.setData('text/plain', card.id);
+            e.dataTransfer.effectAllowed = 'move';
+          }
+          setTimeout(() => cardBtn.classList.add('opacity-50'), 0);
+        });
+
+        cardBtn.addEventListener('dragend', () => {
+          cardBtn.classList.remove('opacity-50');
+          state.draggingCardId = null;
+          document.querySelectorAll('.target-drop-zone').forEach(z => {
+            z.classList.remove('border-solid', 'border-therapy-primary', 'bg-teal-100/70', 'scale-[1.01]');
+          });
+        });
+
+        cardBtn.addEventListener('touchstart', (e) => {
+          if (!e.touches || e.touches.length === 0) return;
+          const touch = e.touches[0];
+          state.touchState = {
+            active: true,
+            cardId: card.id,
+            startX: touch.clientX,
+            startY: touch.clientY,
+            moved: false
+          };
+          state.draggingCardId = card.id;
+        }, { passive: true });
+
+        cardBtn.addEventListener('touchmove', (e) => {
+          if (!state.touchState.active || !e.touches || e.touches.length === 0) return;
+          const touch = e.touches[0];
+          const dx = touch.clientX - state.touchState.startX;
+          const dy = touch.clientY - state.touchState.startY;
+
+          if (!state.touchState.moved && Math.hypot(dx, dy) > 8) {
+            state.touchState.moved = true;
+            showTouchGhost(card, touch.clientX, touch.clientY);
+          }
+
+          if (state.touchState.moved) {
+            e.preventDefault();
+            moveTouchGhost(touch.clientX, touch.clientY);
+            highlightDropZoneAtPoint(touch.clientX, touch.clientY);
+          }
+        }, { passive: false });
+
+        cardBtn.addEventListener('touchend', (e) => {
+          if (!state.touchState.active) return;
+          const wasMoved = state.touchState.moved;
+          const activeCardId = state.touchState.cardId;
+
+          hideTouchGhost();
+          clearDropZoneHighlights();
+
+          let endX = 0;
+          let endY = 0;
+          if (e.changedTouches && e.changedTouches.length > 0) {
+            endX = e.changedTouches[0].clientX;
+            endY = e.changedTouches[0].clientY;
+          }
+
+          state.touchState = {
+            active: false,
+            cardId: null,
+            startX: 0,
+            startY: 0,
+            moved: false
+          };
+          state.draggingCardId = null;
+
+          if (wasMoved && activeCardId) {
+            const dropZone = findDropZoneAtPoint(endX, endY);
+            if (dropZone && dropZone.dataset.classifierId) {
+              attemptMatch(activeCardId, dropZone.dataset.classifierId, dropZone);
+            }
+          }
+        });
+
+        const img = document.createElement('img');
+        img.src = card.imageUrl;
+        img.alt = card.label || '圖卡';
+        img.draggable = false;
+        img.className = 'w-full h-24 sm:h-28 object-contain rounded-xl bg-therapy-bg/70 p-1 pointer-events-none';
+
+        cardBtn.appendChild(img);
+
+        if (state.showCardLabels && card.label) {
+          const labelDiv = document.createElement('div');
+          labelDiv.className = 'w-full text-center text-sm sm:text-base font-extrabold text-therapy-ink truncate px-1 pointer-events-none';
+          labelDiv.textContent = card.label;
+          cardBtn.appendChild(labelDiv);
+        }
+
+        poolEl.appendChild(cardBtn);
+      });
+    }
+
+    /**
+     * 觸控拖曳輔助函式
+     */
+    function showTouchGhost(card, x, y) {
+      const ghost = document.getElementById('touch-drag-ghost');
+      const ghostImg = document.getElementById('touch-ghost-img');
+      const ghostLabel = document.getElementById('touch-ghost-label');
+
+      ghostImg.src = card.imageUrl;
+      if (state.showCardLabels && card.label) {
+        ghostLabel.textContent = card.label;
+        ghostLabel.classList.remove('hidden');
+      } else {
+        ghostLabel.classList.add('hidden');
+      }
+
+      moveTouchGhost(x, y);
+    }
+
+    function moveTouchGhost(x, y) {
+      const ghost = document.getElementById('touch-drag-ghost');
+      ghost.style.transform = `translate3d(${Math.round(x - 64)}px, ${Math.round(y - 60)}px, 0) scale(1.06) rotate(-2deg)`;
+    }
+
+    function hideTouchGhost() {
+      const ghost = document.getElementById('touch-drag-ghost');
+      ghost.style.transform = 'translate3d(-9999px, -9999px, 0)';
+    }
+
+    function findDropZoneAtPoint(x, y) {
+      const elements = document.elementsFromPoint(x, y);
+      for (const el of elements) {
+        if (el.classList && el.classList.contains('target-drop-zone')) {
+          return el;
+        }
+      }
+      return null;
+    }
+
+    function clearDropZoneHighlights() {
+      document.querySelectorAll('.target-drop-zone').forEach(zone => {
+        zone.classList.remove('border-solid', 'border-therapy-primary', 'bg-teal-100/70', 'scale-[1.01]');
+      });
+    }
+
+    function highlightDropZoneAtPoint(x, y) {
+      clearDropZoneHighlights();
+      const zone = findDropZoneAtPoint(x, y);
+      if (zone) {
+        zone.classList.add('border-solid', 'border-therapy-primary', 'bg-teal-100/70', 'scale-[1.01]');
+      }
+    }
+
+    /**
+     * 核心配對判定邏輯
+     */
+    function attemptMatch(cardId, targetClassifierId, targetZoneEl) {
+      const cardIndex = state.poolCards.findIndex(c => c.id === cardId);
+      if (cardIndex === -1) return;
+
+      const card = state.poolCards[cardIndex];
+      const targetGroup = state.classifiers.find(c => c.id === targetClassifierId);
+      const targetClassifierName = targetGroup ? targetGroup.classifier : '';
+
+      if (card.classifierId === targetClassifierId) {
+        state.poolCards.splice(cardIndex, 1);
+        if (!state.matchedByClassifier[targetClassifierId]) {
+          state.matchedByClassifier[targetClassifierId] = [];
+        }
+        state.matchedByClassifier[targetClassifierId].push(card);
+        state.selectedCardId = null;
+
+        playTone('correct');
+        const spokenPhrase = card.label ? `${targetClassifierName}${card.label}` : targetClassifierName;
+        setFeedbackBanner(`✓ ${spokenPhrase}`, 'success');
+
+        renderGameView();
+
+        if (state.poolCards.length === 0) {
+          setTimeout(() => {
+            showCelebrationPanel();
+          }, 350);
+        }
+      } else {
+        state.wrongAttemptsCount += 1;
+        state.selectedCardId = null;
+
+        playTone('wrong');
+        setFeedbackBanner(`再試一次（${targetClassifierName}）`, 'error');
+
+        if (targetZoneEl) {
+          targetZoneEl.classList.remove('animate-gentle-shake');
+          void targetZoneEl.offsetWidth;
+          targetZoneEl.classList.add('animate-gentle-shake');
+        }
+
+        renderCardPool();
+
+        const cardEl = document.querySelector(`.pool-card[data-card-id="${card.id}"]`);
+        if (cardEl) {
+          cardEl.classList.remove('animate-gentle-shake');
+          void cardEl.offsetWidth;
+          cardEl.classList.add('animate-gentle-shake');
+        }
+      }
+    }
+
+    /**
+     * 顯示完成慶祝畫面與簡單摘要
+     */
+    function showCelebrationPanel() {
+      playTone('complete');
+      const panel = document.getElementById('celebration-panel');
+      const subtitle = document.getElementById('celebration-subtitle');
+      const summaryList = document.getElementById('celebration-summary-list');
+
+      subtitle.textContent = `${state.totalCardsCount} 張圖卡`;
+
+      summaryList.innerHTML = '';
+      state.classifiers.forEach(group => {
+        const items = state.matchedByClassifier[group.id] || [];
+        if (items.length === 0) return;
+
+        const box = document.createElement('div');
+        box.className = 'rounded-2xl bg-white border border-therapy-border p-3.5 space-y-1.5 shadow-sm';
+
+        const heading = document.createElement('div');
+        heading.className = 'text-base font-black text-therapy-primary';
+        heading.textContent = `${group.classifier} (${items.length})`;
+
+        const words = document.createElement('div');
+        words.className = 'text-xs sm:text-sm font-semibold text-therapy-ink leading-relaxed';
+        const phrases = items.map(it => it.label ? `${group.classifier}${it.label}` : group.classifier);
+        words.textContent = phrases.join('、');
+
+        box.appendChild(heading);
+        box.appendChild(words);
+        summaryList.appendChild(box);
+      });
+
+      panel.classList.remove('hidden');
+      panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    // 初始化應用程式（2 個空白量詞格，無預設圖片）
+    window.addEventListener('DOMContentLoaded', () => {
+      state.classifiers = createTwoEmptyClassifiers();
+      renderSetupView();
+      updateHeaderButtons();
+    });
+  </script>
+</body>
+</html>
