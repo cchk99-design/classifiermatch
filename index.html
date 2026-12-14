@@ -301,7 +301,7 @@
             </span>
           </div>
 
-          <div id="game-card-pool" class="grid grid-cols-1 max-w-xs mx-auto min-h-[210px] items-center"></div>
+          <div id="game-card-pool" class="grid grid-cols-1 max-w-md mx-auto min-h-[260px] items-center"></div>
         </div>
 
       </div>
@@ -1055,22 +1055,22 @@
         topBar.appendChild(clsTitle);
 
         const placedArea = document.createElement('div');
-        placedArea.className = 'mt-3 flex-1 flex flex-wrap content-start gap-2.5';
+        placedArea.className = 'mt-3 flex-1 flex flex-wrap content-start gap-3';
 
         if (matchedItems.length === 0) {
           const placeholder = document.createElement('div');
-          placeholder.className = 'w-full h-24 rounded-2xl border border-dashed border-therapy-border flex items-center justify-center text-xl font-black text-therapy-primary/35';
+          placeholder.className = 'w-full h-32 rounded-2xl border border-dashed border-therapy-border flex items-center justify-center text-xl font-black text-therapy-primary/35';
           placeholder.textContent = group.classifier.trim();
           placedArea.appendChild(placeholder);
         } else {
           matchedItems.forEach(card => {
             const chip = document.createElement('div');
-            chip.className = 'w-24 sm:w-28 rounded-2xl bg-white border-2 border-emerald-500/70 p-1.5 shadow-sm flex flex-col items-center animate-soft-pop';
+            chip.className = 'w-32 sm:w-40 rounded-2xl bg-white border-2 border-emerald-500/70 p-2 shadow-sm flex flex-col items-center animate-soft-pop';
 
             const img = document.createElement('img');
             img.src = card.imageUrl;
             img.alt = '';
-            img.className = 'w-full h-20 object-contain rounded-xl bg-therapy-bg';
+            img.className = 'w-full h-28 sm:h-32 object-contain rounded-xl bg-therapy-bg';
 
             chip.appendChild(img);
             placedArea.appendChild(chip);
@@ -1218,7 +1218,7 @@
       img.src = card.imageUrl;
       img.alt = '';
       img.draggable = false;
-      img.className = 'w-full h-36 sm:h-40 object-contain rounded-2xl bg-therapy-bg/70 p-2 pointer-events-none';
+      img.className = 'w-full h-52 sm:h-64 object-contain rounded-2xl bg-therapy-bg/70 p-2 pointer-events-none';
 
       cardBtn.appendChild(img);
       poolEl.appendChild(cardBtn);
