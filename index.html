@@ -260,38 +260,38 @@
           <div class="text-right shrink-0">
             <div id="game-progress-text" class="text-xl font-black text-therapy-primary">0 / 0</div>
           </div>
-      <!-- 遊戲主舞台：上方顯示量詞方格，下方顯示單一目標圖片 -->
-      <div id="game-play-stage" class="max-w-5xl mx-auto bg-white rounded-3xl border border-therapy-border p-5 sm:p-7 shadow-sm space-y-6">
+        </div>
+      </div>
+
+      <!-- 遊戲主舞台：上方/中央顯示單一目標圖片，下方顯示量詞按鈕 -->
+      <div id="game-play-stage" class="max-w-3xl mx-auto bg-white rounded-3xl border border-therapy-border p-5 sm:p-8 shadow-sm space-y-6">
         <div class="flex items-center justify-between gap-2">
           <span id="current-card-index-badge" class="text-xs sm:text-sm font-extrabold px-3.5 py-1 rounded-full bg-therapy-warm text-therapy-ink border border-therapy-border">
             0 / 0
           </span>
           <span id="remaining-pool-badge" class="text-xs font-bold px-3 py-1 rounded-full bg-teal-100 text-teal-900">
-            剩餘 0 張
+            0 張
           </span>
         </div>
 
-        <!-- 量詞方格區（位於圖片上方，保留較大空間展示已配對照片） -->
-        <div id="game-classifier-buttons" class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5"></div>
+        <!-- 單一目標圖片展示區 -->
+        <div id="game-single-image-area" class="min-h-[230px] sm:min-h-[270px] rounded-3xl bg-therapy-bg/75 border border-therapy-border p-4 sm:p-6 flex items-center justify-center"></div>
 
-        <!-- 單一目標圖片展示區（位於量詞方格下方） -->
-        <div id="game-single-image-area" class="min-h-[220px] sm:min-h-[260px] rounded-3xl bg-therapy-bg/75 border border-therapy-border p-4 sm:p-6 flex items-center justify-center"></div>
+        <!-- 量詞作答按鈕區 -->
+        <div id="game-classifier-buttons" class="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4"></div>
       </div>
 
       <!-- 完成慶祝卡片 -->
-      <div id="celebration-panel" class="hidden max-w-5xl mx-auto bg-gradient-to-br from-amber-50 via-white to-teal-50 border-2 border-amber-300 rounded-3xl p-6 sm:p-8 shadow-md space-y-6">
-        <div class="text-center space-y-2">
-          <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-amber-100 text-4xl shadow-inner">
-            🎉
-          </div>
+      <div id="celebration-panel" class="hidden bg-gradient-to-br from-amber-50 via-white to-teal-50 border-2 border-amber-300 rounded-3xl p-6 sm:p-8 shadow-md text-center space-y-5">
+        <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-amber-100 text-4xl shadow-inner">
+          🎉
+        </div>
+        <div class="space-y-1.5 max-w-xl mx-auto">
           <h3 class="text-2xl sm:text-3xl font-black text-therapy-ink">
             完成配對！
           </h3>
           <p id="celebration-subtitle" class="text-sm sm:text-base text-therapy-muted font-medium"></p>
         </div>
-
-        <!-- 完成後仍將所有已配對照片展示於各量詞方格內 -->
-        <div id="celebration-matched-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5"></div>
 
         <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
           <button
@@ -334,7 +334,6 @@
       classifiers: [],
       // 遊戲狀態
       queueCards: [], // 待作答圖卡序列，每次只顯示 queueCards[0]
-      matchedByClassifier: {}, // { [classifierId]: Array<CardItem> } 已配對成功的照片
       completedCount: 0,
       totalCardsCount: 0,
       wrongAttemptsCount: 0,
@@ -925,12 +924,6 @@
       state.totalCardsCount = allCards.length;
       state.queueCards = shuffleArray(allCards);
 
-      // 重設每個量詞方格的已配對照片清單
-      state.matchedByClassifier = {};
-      validClassifiers.forEach(group => {
-        state.matchedByClassifier[group.id] = [];
-      });
-
       document.getElementById('setup-view').classList.add('hidden');
       document.getElementById('game-view').classList.remove('hidden');
       document.getElementById('game-play-stage').classList.remove('hidden');
@@ -962,94 +955,52 @@
     }
 
     /**
-     * 建立量詞方格元素（保留較大空間並展示該量詞下已配對的照片）
-     * @param {{ id: string, classifier: string }} group
-     * @param {{ interactive?: boolean, isCorrectHighlight?: boolean, isWrongHighlight?: boolean, disabled?: boolean }} options
+     * 渲染遊戲模式（單一目標圖片 + 量詞作答按鈕）
      */
-    function buildClassifierBoxElement(group, options = {}) {
-      const {
-        interactive = false,
-        isCorrectHighlight = false,
-        isWrongHighlight = false,
-        disabled = false
-      } = options;
+    function renderGameView() {
+      document.getElementById('game-progress-text').textContent = `${state.completedCount} / ${state.totalCardsCount}`;
 
-      const classifierText = group.classifier.trim();
-      const matchedItems = state.matchedByClassifier[group.id] || [];
+      const currentIndex = state.queueCards.length > 0
+        ? Math.min(state.completedCount + 1, state.totalCardsCount)
+        : state.totalCardsCount;
 
-      const box = document.createElement('div');
-      let boxClasses = 'min-h-[190px] sm:min-h-[220px] rounded-3xl p-4 sm:p-5 border-2 flex flex-col justify-between gap-3 transition select-none shadow-sm ';
+      document.getElementById('current-card-index-badge').textContent = `${currentIndex} / ${state.totalCardsCount}`;
+      document.getElementById('remaining-pool-badge').textContent = `剩餘 ${state.queueCards.length} 張`;
 
-      if (isCorrectHighlight) {
-        boxClasses += 'bg-emerald-50 border-emerald-500 animate-soft-pop';
-      } else if (isWrongHighlight) {
-        boxClasses += 'bg-amber-50 border-amber-400 animate-gentle-shake';
-      } else if (interactive) {
-        boxClasses += 'bg-therapy-warm hover:bg-teal-50/80 border-therapy-primary/40 hover:border-therapy-primary cursor-pointer';
-      } else {
-        boxClasses += 'bg-white border-therapy-border';
-      }
-
-      if (interactive && disabled && !isCorrectHighlight) {
-        boxClasses += ' opacity-60 cursor-default';
-      }
-
-      box.className = boxClasses;
-      box.setAttribute('role', interactive ? 'button' : 'region');
-      box.setAttribute('aria-label', classifierText);
-      if (interactive && !disabled) {
-        box.tabIndex = 0;
-        box.onclick = () => handleClassifierPress(group.id, classifierText);
-        box.onkeydown = (e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            handleClassifierPress(group.id, classifierText);
-          }
-        };
-      }
-
-      // 量詞標題列
-      const headerRow = document.createElement('div');
-      headerRow.className = 'flex items-center justify-between gap-2 pb-2 border-b border-therapy-border/70';
-
-      const titleSpan = document.createElement('span');
-      titleSpan.textContent = classifierText;
-      titleSpan.className = isCorrectHighlight
-        ? 'text-2xl sm:text-3xl font-black text-emerald-800 tracking-wide'
-        : 'text-2xl sm:text-3xl font-black text-therapy-primary tracking-wide';
-
-      const countBadge = document.createElement('span');
-      countBadge.textContent = `${matchedItems.length}`;
-      countBadge.className = 'px-2.5 py-0.5 rounded-full text-xs sm:text-sm font-extrabold bg-white text-therapy-ink border border-therapy-border';
-
-      headerRow.appendChild(titleSpan);
-      headerRow.appendChild(countBadge);
-      box.appendChild(headerRow);
-
-      // 已配對照片展示區
-      const photosGrid = document.createElement('div');
-      photosGrid.className = 'flex-1 grid grid-cols-2 sm:grid-cols-3 gap-2.5 content-start';
-
-      matchedItems.forEach(item => {
-        const photoTile = document.createElement('div');
-        photoTile.className = 'rounded-2xl bg-white border border-therapy-border/80 p-1.5 shadow-xs flex items-center justify-center h-20 sm:h-24 animate-soft-pop';
-
-        const img = document.createElement('img');
-        img.src = item.imageUrl;
-        img.alt = '';
-        img.draggable = false;
-        img.className = 'w-full h-full object-contain rounded-xl';
-
-        photoTile.appendChild(img);
-        photosGrid.appendChild(photoTile);
-      });
-
-      box.appendChild(photosGrid);
-      return box;
+      renderSingleTargetImage();
+      renderClassifierButtons();
     }
 
     /**
-     * 渲染量詞作答方格（只顯示量詞文字與已配對照片，不含數目或數量）
+     * 每次只顯示目前一張目標圖片
+     */
+    function renderSingleTargetImage() {
+      const imageArea = document.getElementById('game-single-image-area');
+      imageArea.innerHTML = '';
+
+      if (state.queueCards.length === 0) {
+        imageArea.innerHTML = `<span class="text-4xl">🌟</span>`;
+        return;
+      }
+
+      const currentCard = state.queueCards[0];
+      const cardFrame = document.createElement('div');
+      cardFrame.className = state.isTransitioningCard
+        ? 'w-full max-w-sm rounded-3xl bg-white border-3 border-emerald-500 p-4 shadow-md flex items-center justify-center animate-soft-pop'
+        : 'w-full max-w-sm rounded-3xl bg-white border-2 border-therapy-border p-4 shadow-sm flex items-center justify-center';
+
+      const img = document.createElement('img');
+      img.src = currentCard.imageUrl;
+      img.alt = '';
+      img.draggable = false;
+      img.className = 'w-full h-44 sm:h-52 object-contain rounded-2xl bg-therapy-bg/50 p-2 select-none';
+
+      cardFrame.appendChild(img);
+      imageArea.appendChild(cardFrame);
+    }
+
+    /**
+     * 渲染量詞作答按鈕（只顯示量詞文字，不含數目或數量）
      */
     function renderClassifierButtons() {
       const btnContainer = document.getElementById('game-classifier-buttons');
@@ -1059,22 +1010,38 @@
       const currentCard = state.queueCards[0];
 
       activeClassifiers.forEach(group => {
+        const classifierText = group.classifier.trim();
         const isCorrectHighlight = state.isTransitioningCard && currentCard && currentCard.classifierId === group.id;
         const isWrongHighlight = !state.isTransitioningCard && state.lastWrongClassifierId === group.id;
 
-        const box = buildClassifierBoxElement(group, {
-          interactive: true,
-          isCorrectHighlight,
-          isWrongHighlight,
-          disabled: state.isTransitioningCard || !currentCard
-        });
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.disabled = state.isTransitioningCard || !currentCard;
+        btn.textContent = classifierText;
 
-        btnContainer.appendChild(box);
+        let classes = 'w-full py-4 sm:py-5 px-4 rounded-2xl text-2xl sm:text-3xl font-black tracking-wide border-2 transition cursor-pointer select-none shadow-sm ';
+
+        if (isCorrectHighlight) {
+          classes += 'bg-emerald-600 border-emerald-600 text-white animate-soft-pop';
+        } else if (isWrongHighlight) {
+          classes += 'bg-amber-100 border-amber-400 text-amber-950 animate-gentle-shake';
+        } else {
+          classes += 'bg-therapy-warm hover:bg-teal-50 active:scale-[0.98] border-therapy-primary/40 hover:border-therapy-primary text-therapy-primary';
+        }
+
+        if (state.isTransitioningCard && !isCorrectHighlight) {
+          classes += ' opacity-50 cursor-default';
+        }
+
+        btn.className = classes;
+        btn.onclick = () => handleClassifierPress(group.id, classifierText);
+
+        btnContainer.appendChild(btn);
       });
     }
 
     /**
-     * 兒童按下量詞方格的作答處理
+     * 兒童按下量詞按鈕的作答處理
      */
     function handleClassifierPress(pressedClassifierId, classifierText) {
       if (state.isTransitioningCard || state.queueCards.length === 0) return;
@@ -1084,13 +1051,6 @@
       if (currentCard.classifierId === pressedClassifierId) {
         state.isTransitioningCard = true;
         state.lastWrongClassifierId = null;
-
-        // 將配對成功的圖片存入對應量詞方格中展示
-        if (!state.matchedByClassifier[pressedClassifierId]) {
-          state.matchedByClassifier[pressedClassifierId] = [];
-        }
-        state.matchedByClassifier[pressedClassifierId].push(currentCard);
-
         state.queueCards.shift();
         state.completedCount += 1;
 
@@ -1120,19 +1080,11 @@
     }
 
     /**
-     * 顯示完成慶祝畫面（保留所有已配對照片於各量詞方格內）與重玩／返回設定按鈕
+     * 顯示完成慶祝畫面與重玩／返回設定按鈕
      */
     function showCelebrationPanel() {
       playTone('complete');
       document.getElementById('game-play-stage').classList.add('hidden');
-
-      const matchedGrid = document.getElementById('celebration-matched-grid');
-      matchedGrid.innerHTML = '';
-
-      const activeClassifiers = state.classifiers.filter(c => c.classifier && c.classifier.trim().length > 0);
-      activeClassifiers.forEach(group => {
-        matchedGrid.appendChild(buildClassifierBoxElement(group, { interactive: false }));
-      });
 
       const panel = document.getElementById('celebration-panel');
       const subtitle = document.getElementById('celebration-subtitle');
